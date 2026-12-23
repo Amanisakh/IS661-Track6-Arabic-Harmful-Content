@@ -1,0 +1,9 @@
+﻿dataset,slice,n,n_harmful,harmful_share,model,macro_f1,safe_recall,harmful_recall
+ArGuard,mixed-script,103,8,0.078,TF-IDF+LR,0.211,0.147,1.0
+ArGuard,mixed-script,103,8,0.078,MARBERTv2 (3 seeds),0.217 ± 0.022,0.154 ± 0.026,1.000 ± 0.000
+ArGuard,rest,7695,3842,0.499,TF-IDF+LR,0.648,0.384,0.974
+ArGuard,rest,7695,3842,0.499,MARBERTv2 (3 seeds),0.658 ± 0.008,0.398 ± 0.014,0.976 ± 0.004
+OSACT2022,mixed-script,51,21,0.412,TF-IDF+LR,0.63,0.733,0.524
+OSACT2022,mixed-script,51,21,0.412,MARBERTv2 (3 seeds),0.878 ± 0.020,0.900 ± 0.033,0.857 ± 0.048
+OSACT2022,rest,2480,866,0.349,TF-IDF+LR,0.767,0.831,0.706
+OSACT2022,rest,2480,866,0.349,MARBERTv2 (3 seeds),0.844 ± 0.004,0.873 ± 0.012,0.826 ± 0.011

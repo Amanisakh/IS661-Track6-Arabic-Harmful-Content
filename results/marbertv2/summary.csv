@@ -1,0 +1,5 @@
+model,train,test,setting,n_seeds,dev_macro_f1_mean,dev_macro_f1_std,macro_f1_mean,macro_f1_std,acc_mean,acc_std,f1_harmful_mean,f1_harmful_std,pred_harmful_rate_mean,pred_harmful_rate_std,ms_per_1k_mean,ms_per_1k_std,macro_f1 (mean ± std)
+MARBERTv2,ArGuard,ArGuard,in-dataset,3,0.9485,0.0023,0.6524,0.0085,0.6803,0.0062,0.7508,0.0033,0.7893,0.0086,978.0284,28.4522,0.652 ± 0.008
+MARBERTv2,ArGuard,OSACT2022,cross-dataset,3,0.9485,0.0023,0.3285,0.0248,0.3868,0.0139,0.526,0.0024,0.9431,0.023,1004.1164,44.7695,0.329 ± 0.025
+MARBERTv2,OSACT2022,ArGuard,cross-dataset,3,0.8445,0.005,0.5868,0.0145,0.6388,0.0097,0.4401,0.0239,0.1516,0.0103,976.9853,14.402,0.587 ± 0.014
+MARBERTv2,OSACT2022,OSACT2022,in-dataset,3,0.8445,0.005,0.845,0.0041,0.857,0.0047,0.8021,0.0038,0.372,0.0119,980.4985,6.8281,0.845 ± 0.004

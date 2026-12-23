@@ -1,0 +1,5 @@
+model,mode,dataset,threshold,thr_value,n,macro_f1,acc,f1_harmful,pred_harmful_rate,tp,fp,fn,tn,sec_per_1k
+ALLaM-7B,few,ArGuard,0.5,0.5,1000,0.836,0.837,0.8234,0.417,380,37,126,457,418.6983
+ALLaM-7B,few,ArGuard,dev-tuned,0.2,1000,0.87,0.87,0.8687,0.484,430,54,76,440,418.6983
+ALLaM-7B,few,OSACT2022,0.5,0.5,1000,0.7231,0.727,0.6901,0.528,304,224,49,423,653.9969
+ALLaM-7B,few,OSACT2022,dev-tuned,0.9,1000,0.777,0.807,0.6951,0.28,220,60,133,587,653.9969

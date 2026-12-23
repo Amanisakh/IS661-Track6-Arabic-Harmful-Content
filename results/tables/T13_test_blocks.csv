@@ -1,0 +1,4 @@
+block,n,unsafe_share,tfidf_macro_f1,marbert_macro_f1,tfidf_safe_recall,marbert_safe_recall
+full test,7798,0.494,0.642,0.652 ± 0.008,0.378,0.392
+id <= 4808,4807,0.801,0.939,0.949 ± 0.003,0.907,0.932
+id > 4808,2991,0.0,,,0.209,0.22

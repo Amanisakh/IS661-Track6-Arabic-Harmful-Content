@@ -1,0 +1,7 @@
+dataset,seed,dev_macro_f1,w_marbert,threshold
+ArGuard,42,0.957,0.9,0.15
+ArGuard,43,0.9485,0.6,0.45
+ArGuard,44,0.9525,0.7,0.65
+OSACT2022,42,0.8829,0.6,0.5
+OSACT2022,43,0.8721,0.6,0.4
+OSACT2022,44,0.8759,0.7,0.45

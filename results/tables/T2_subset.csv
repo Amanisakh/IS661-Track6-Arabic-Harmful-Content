@@ -1,0 +1,9 @@
+dataset,model,macro_f1,ci95,roc_auc,pr_auc,mean_of_seeds
+ArGuard,TF-IDF + LR,0.635,"[0.607, 0.664]",0.862,0.874,
+ArGuard,MARBERTv2 prob. ensemble (3 seeds),0.644,"[0.615, 0.674]",0.906,0.92,0.648 ± 0.007
+ArGuard,ALLaM-7B zero-shot (thr 0.5),0.834,"[0.811, 0.857]",0.922,0.887,
+ArGuard,ALLaM-7B few-shot (thr 0.5),0.836,"[0.813, 0.859]",0.939,0.926,
+OSACT2022,TF-IDF + LR,0.776,"[0.749, 0.802]",0.864,0.786,
+OSACT2022,MARBERTv2 prob. ensemble (3 seeds),0.868,"[0.846, 0.888]",0.94,0.901,0.862 ± 0.004
+OSACT2022,ALLaM-7B zero-shot (thr 0.5),0.78,"[0.753, 0.806]",0.85,0.783,
+OSACT2022,ALLaM-7B few-shot (thr 0.5),0.723,"[0.693, 0.750]",0.857,0.797,

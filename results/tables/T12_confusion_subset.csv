@@ -1,0 +1,7 @@
+dataset,model,tn,fp,fn,tp,safe_recall,harmful_recall,harmful_precision
+ArGuard,TF-IDF + LR,180,314,16,490,0.364,0.968,0.609
+ArGuard,MARBERTv2 prob. ensemble (3 seeds),183,311,10,496,0.37,0.98,0.615
+ArGuard,ALLaM-7B zero-shot (thr 0.5),445,49,116,390,0.901,0.771,0.888
+OSACT2022,TF-IDF + LR,538,109,97,256,0.832,0.725,0.701
+OSACT2022,MARBERTv2 prob. ensemble (3 seeds),576,71,51,302,0.89,0.856,0.81
+OSACT2022,ALLaM-7B zero-shot (thr 0.5),528,119,86,267,0.816,0.756,0.692

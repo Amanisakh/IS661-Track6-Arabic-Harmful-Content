@@ -1,0 +1,5 @@
+train,test,n,C,macro_f1,roc_auc,pred_harmful_rate,true_harmful_rate
+OSACT2022,OSACT2022 test,2531,3.0,0.764,0.852,0.357,0.35
+OSACT2022,OSACT2020,7945,3.0,0.569,0.842,0.563,0.2
+ArGuard,OSACT2022 test,2531,100.0,0.331,0.557,0.929,0.35
+ArGuard,OSACT2020,7945,100.0,0.247,0.62,0.93,0.2

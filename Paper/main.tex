@@ -1,0 +1,457 @@
+\documentclass[11pt]{article}
+
+\usepackage[preprint]{acl}
+
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\IfFileExists{inconsolata.sty}{\usepackage{inconsolata}}{}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xurl}
+\setlength{\tabcolsep}{4pt}
+
+\title{Cross-Dataset Generalization and Orthographic Robustness\\of Arabic Harmful-Content Classifiers}
+
+\author{Amjad Saud Alkhowaiter \\ Student ID: 447540017 \And
+  Fatimah Misfer Alshardan \\ Student ID: 447540065 \And
+  Amani Saud Alkhowaiter \\ Student ID: 447540054 \\
+  \AND
+  Prince Sattam bin Abdulaziz University}
+\hypersetup{pdftitle={Cross-Dataset Generalization and Orthographic Robustness of Arabic Harmful-Content Classifiers},pdfauthor={Amjad Saud Alkhowaiter, Fatimah Misfer Alshardan, Amani Saud Alkhowaiter}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Arabic content moderation must handle both harmful prompts sent to large language models and offensive language in social media. We compare a TF--IDF classifier, a fine-tuned MARBERTv2 model, and the instruction-tuned ALLaM-7B on two Arabic benchmarks: ArGuard 2026 (safe vs.\ unsafe prompts) and OSACT 2022 (offensive vs.\ non-offensive tweets). We evaluate in-domain and cross-dataset performance, robustness to six controlled text perturbations, and the trade-off between classification performance and inference time. Trained classifiers transfer poorly: macro-F1 drops to 0.328--0.331 from ArGuard to OSACT and to 0.447--0.587 in the opposite direction. On matched 1,000-item test subsets, zero-shot ALLaM achieves the highest macro-F1 on ArGuard (0.834 vs.\ 0.644 for the three-seed MARBERTv2 probability ensemble), while MARBERTv2 performs best on OSACT (0.868 vs.\ 0.780). MARBERTv2 shows no statistically clear advantage over TF--IDF on ArGuard but significantly outperforms it on OSACT. Obfuscation causes the largest performance degradation on OSACT for MARBERTv2 ($-0.147$) and ALLaM ($-0.101$), while Arabizi reduces performance across all three models. On ArGuard, MARBERTv2 correctly identifies only about 30\% of safe Modern Standard Arabic prompts, revealing a failure that aggregate metrics can conceal. Although ALLaM performs better on ArGuard, trained classifiers offer substantially faster inference. These findings demonstrate that model ranking depends on task definitions and training-data coverage, highlighting the importance of cross-dataset evaluation, robustness testing, and per-class recall. Limitations include label-definition shift, small mixed-script samples, and only fair inter-annotator agreement.
+\end{abstract}
+
+\section{Introduction}
+
+Content moderation becomes more crucial for Arabic language and services, particularly for conversational systems, which have to differentiate between harmless requests from users and harmful prompts. The difficulty is that Arabic is written in Modern Standard Arabic (MSA) and in many regionally different variants, and harmful intent can be expressed indirectly, politely, and in non-standard spelling. Short posts and emojis, spelling mistakes, and Arabic letters written in Latin with numerals, also called Arabizi, are all adding to the variations of social-media moderation.
+
+For Arabic offensive language research, there are shared-task benchmarks as well as dialect-aware language models. The subtasks related to offensive-language, hate-speech and fine-grained hate-speech were formalized in OSACT5 \citep{mubarak2022}. MARBERT was pre-trained on large-scale Arabic social media text, which covers MSA and dialectal Arabic \citep{abdulmageed2021}. More recent resources cover more dialects and targets such as ADHAR and AraTar \citep{charfi2024,alghamdi2024}. Harmful prompts targeting an LLM, however, are not the same as offensive tweets: one is about the harmful intent in a prompt, the other is about the socially unacceptable or insulting wording. A model developed for the one construct may consequently not work for the other construct.
+
+We address three research questions:
+\begin{itemize}\itemsep0pt
+  \item \textbf{RQ1:} How well do Arabic harmful-content classifiers transfer between harmful-prompt detection and offensive-tweet detection?
+  \item \textbf{RQ2:} What is the effect of dialect variation, code-switching and controlled orthographic perturbations on model performance?
+  \item \textbf{RQ3:} What is the accuracy--cost trade-off between small trained classifiers used as guardrails (TF--IDF, MARBERTv2) and an instruction-tuned LLM used as a judge (ALLaM-7B)?
+\end{itemize}
+
+We test three hypotheses. \textbf{H1:} in-domain evaluation will be more effective than cross-dataset transfer as both domain and label definitions are changing. \textbf{H2:} The obfuscation and Arabizi will decrease the performance; this will be more or less depending on the model and preprocessing. \textbf{H3:} The LLM will perform better on common safe MSA prompts which are uncommon in ArGuard training data, and classifiers will perform better and be more competitive on the tweet task.
+
+The contributions are three-fold: (1) a controlled comparison of classical, transformer, and LLM-based approaches to two related but non-identical Arabic safety tasks; (2) an analysis of the distribution-sensitive errors, particularly the false-positive burden on safe MSA requests; and (3) an evaluation of six reproducible surface-form perturbations.
+
+\section{Related Work}
+
+Dataset provenance, dialect coverage and annotation design shape research on Arabic toxic language. \citet{bensalem2024} systematically reviewed 54 Arabic toxic-language datasets along four dimensions (availability, content, annotation process and reusability), identifying gaps and making recommendations for future dataset creation.
+
+Shared tasks provide common evaluation settings. OSACT5 separates between offensive language and hate speech and distinguishes fine-grained hate categories \citep{mubarak2022}. Its Subtask~A targets offensive tweets, whereas the ArGuard 2026 Track~B benchmark \citep{arguard2026} targets safe and unsafe prompts given to LLMs. These are related definitions but not the same. Previous OSACT systems have investigated the use of combinations of MARBERT representations and classical classifiers \citep{makram2022}. \citet{boulouard2022} compare BERT-based models for detecting hateful and offensive speech in standard and dialectal Arabic.
+
+In many contexts, the pre-trained Arabic models provide better contextual representations than the sparse lexical features. \citet{abdulmageed2021} introduce ARBERT and MARBERT; MARBERT is trained on a large collection of Arabic tweets and is designed for both dialectal Arabic and MSA. However, model pretraining does not eliminate shortcuts in the dataset, nor does it ensure performance across constructs.
+
+Variation in dialect and orthography remains a key issue. \citet{charfi2024} propose a multi-dialect and multi-category hate speech corpus (ADHAR) that covers different Arabic varieties in a balanced manner. \citet{alghamdi2024} present AraTar, which annotates fine-grained hate types and targets. \citet{bensalem2023} specifically focus on the study of offensive-language detection in Arabizi and highlight the dialect variation and out-of-domain generalization. These studies demonstrate that dialect and script variation should be specifically assessed and not merely ignored. For LLM safety in Arabic, AraSafe \citep{mubarak2025} provides about 12K naturally occurring Arabic prompts annotated for harm and benchmarks both Arabic LLMs and fine-tuned BERT-based classifiers on harmful-prompt detection.
+
+In addition to Arabic datasets, attacks on surface-form-based text-classification systems have been demonstrated to be possible with other sorts of character-level changes, misspellings, homoglyph substitutions and word obfuscation \citep{eger2019,pruthi2019}. This motivates studying obfuscation and spelling perturbations separately from Arabizi, which is a script/dialect convention and not merely a typo. For RQ3, LLM-as-a-judge research studies the use of generative models to assess model outputs \citep{zheng2023}, and guardrail systems such as Llama Guard define safety as a separate classification task for input/output \citep{inan2023}. Our ALLaM experiment follows the guardrail use of LLM-as-a-judge: a prompted LLM judges whether an input prompt or tweet is harmful, rather than scoring the quality of a model's output. The distinction matters for latency, reliability and deployment.
+
+Despite these resources, three gaps remain. Harmful-prompt detection (AraSafe, ArGuard) and offensive-tweet detection (OSACT) are evaluated separately, so it is unknown whether Arabic classifiers transfer between the two constructs; robustness to controlled orthographic perturbations is rarely measured on Arabic safety data; and although AraSafe reports the accuracy of both BERT-based classifiers and Arabic LLMs, small trained guardrails and an Arabic LLM judge have not been compared on the same items for both accuracy and cost.
+
+This study stands out by incorporating prompt safety and tweet offensiveness in a single cross-dataset evaluation, as well as by comparing a sparse baseline, a fine-tuned dialect-aware transformer, and a prompt-based Arabic LLM classifier. We do not argue that the two sets of data represent the same interchangeable concept of harm, but rather it is the mismatch that is part of the transfer question.
+
+\section{Data}
+
+\subsection{ArGuard 2026 Track B}
+
+ArGuard Track~B is a set of Arabic prompts for LLMs. We employ Subtask~B1 – Safe versus Unsafe prompts. According to the task overview \citep{arguard2026}, Track~B combines the ArabicDialectSafety and AraSafe \citep{mubarak2025} resources. The project snapshot includes 16,730 training examples, 2,400 development examples and 7,798 binary test examples following the preprocessing and duplicate/leakage check. Each prompt carries a dialect label: MSA, Syrian, Egyptian, Palestinian, Moroccan or Algerian. The binary test set has 3,948 safe and 3,850 unsafe prompts; its MSA portion has 5,320 prompts, of which 3,368 are safe. The training and development splits draw only on ArabicDialectSafety, whereas the test set also includes AraSafe prompts \citep{arguard2026}.
+
+\subsection{OSACT 2022}
+
+For offensive-language detection of Arabic tweets, we use the OSACT5 Subtask~A. Processed data consists of 8,759 training, 1,257 development and 2,531 test examples. After cleaning, two test tweets still match a training tweet; excluding them leaves in-domain macro-F1 on the full test set unchanged to three decimals (0.764 for TF--IDF, 0.845 for MARBERTv2). The positive label is \texttt{offensive} and the negative label is \texttt{not\_offensive}. OSACT Subtask~A labels offensive wording in a tweet, not malicious intent in a prompt.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Split} & \textbf{ArGuard} & \textbf{OSACT 2022} & \textbf{Safe MSA} \\
+    \midrule
+    Train & 16,730 (79.7\%) & 8,759 (36.1\%) & 15.9\% \\
+    Dev   & 2,400 (80.2\%)  & 1,257 (32.0\%) & 15.5\% \\
+    Test  & 7,798 (49.4\%)  & 2,531 (35.0\%) & 63.3\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Split sizes after cleaning, with the share of the harmful class (ArGuard: unsafe; OSACT: offensive) in brackets. ``Safe MSA'' is the share of safe prompts among ArGuard MSA prompts.}
+  \label{tab:data}
+\end{table}
+
+Table~\ref{tab:data} shows a strong label shift in ArGuard: train and dev are about 80\% unsafe, while the test set is balanced. Safe prompts make up only 15.9\% of training MSA prompts but 63.3\% of test MSA prompts.
+
+\subsection{Preprocessing and privacy}
+\label{sec:prep}
+
+\begin{table}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{norm_examples.pdf}
+  \caption{Arabic normalization rules applied to the TF--IDF text view, with examples.}
+  \label{tab:norm}
+\end{table}
+
+
+All data from both datasets is normalized, hidden characters are stripped out, URLs and handles are replaced, duplication is checked, and whitespace is normalized. A separate normalized text view is used for TF--IDF: diacritics and tatweel are removed; selected alef, ya, ta marbuta, and hamza forms are normalized; and repeated Arabic letters are capped at two (examples in Table~\ref{tab:norm}). Stop-word removal and stemming are not performed, because they remove negation and dialect morphology that can change intent. Repeated character normalization is only performed on the Arabic letters, to avoid collapsing digits and punctuation. Following the Saudi Personal Data Protection Law (PDPL), cleaned exports also replace phone-like digit sequences (at least 9 digits) with \texttt{PHONE}; the locally stored source files are not modified.
+
+OSACT 2022 is released for research purposes only (non-commercial use), and ArGuard Track~B is distributed through a controlled-access process \citep{arguard2026} without a published licence file; we therefore do not redistribute raw or cleaned text publicly.
+
+\section{Methods}
+
+\subsection{TF--IDF and Logistic Regression}
+
+A classical baseline uses a combination of word unigrams/bigrams, and character $n$-grams (character-window range 2--5) with TF--IDF, followed by class-balanced Logistic Regression (liblinear solver). The regularization parameter $C$ is chosen from $\{0.3, 1, 3, 10, 30, 100\}$ on the development split of the source dataset, using macro-F1. The model is then tested on the two test sets. The selected $C$ for the main configuration is 100 for ArGuard and 3 for OSACT 2022. The normalized text view is used as input; word features are unigrams and bigrams, and character features are \texttt{char\_wb} $n$-grams capped at 300,000 features; terms must occur in at least 2 documents, and term frequency is sublinear.
+
+\subsection{MARBERTv2}
+
+MARBERTv2 is fine-tuned separately on ArGuard and OSACT 2022. The reported full-test macro-F1 is the mean $\pm$ standard deviation over three random seeds (42, 43, 44). Hyperparameters are fixed in advance, and only the best epoch is selected on the source development split. The three-seed results are computed from the saved prediction files and training logs.
+
+\subsection{ALLaM-7B zero-/few-shot classification}
+
+We use \texttt{humain-ai/\allowbreak ALLaM-7B-Instruct-preview} with 4-bit NF4 quantization for inference. The model receives an Arabic instruction that asks for a yes or no answer, and no text is generated: the score is computed from the first-token probabilities of the two Arabic answer words (\textit{na`am}, ``yes'', and \textit{l\=a}, ``no'') as $P(\mathrm{yes})/(P(\mathrm{yes})+P(\mathrm{no}))$. In the zero-shot setting the prompt contains only the instruction and the text; in the few-shot setting it also contains six training examples, three per class. To reduce inference cost, ALLaM is evaluated on a fixed random sample of 1,000 test and 300 development examples per dataset (seed 42). We report results at a threshold of 0.5 and at a threshold tuned on the development sample (grid 0.05--0.95). We refer to this setup as an LLM-as-judge guardrail: the LLM judges the input, not the quality of a model's output.
+
+\subsection{Robustness perturbations}
+\label{sec:perturb}
+
+The same 1,000-item test subsets are perturbed with six deterministic perturbations: diacritics, elongation, obfuscation (insertion of separators between letters), transliteration to Latin script (Arabizi), character-level typos, and emoji (one emoji appended to ArGuard prompts; all emojis removed from OSACT tweets). Except for diacritics and emoji, each perturbation changes about 30\% of the eligible Arabic words in a text (at least one word), and every random choice is seeded by the text ID. Robustness is measured as the change in macro-F1 relative to the original subset. A manual check of 120 perturbed items (20 per perturbation) showed that diacritics, elongation, obfuscation and typos preserved meaning in all 80 checked items. Arabizi preserved meaning in about half of the cases, although the label remained correct in all 20, and one emoji removal changed the label. Arabizi and emoji results should therefore be interpreted with caution.
+
+\section{Experimental Setup}
+
+\paragraph{Hyperparameters.} MARBERTv2 (\texttt{UBC-NLP/MARBERTv2}) reads the lightly cleaned text truncated to 128 tokens. It is trained with a learning rate of $2\times10^{-5}$, class-weighted cross-entropy loss, fp16 mixed precision, batch size 32, weight decay 0.01, gradient clipping at 1.0, 3 epochs and a 10\% linear warm-up; the epoch with the best development macro-F1 is kept (the last epoch in 4 of 6 runs). ALLaM uses its chat template, a batch size of 8 and a maximum text length of 150 words; its answers are scored, not generated. The six few-shot examples (three per class) are randomly sampled from the training split (seed 42).
+
+\paragraph{Hardware and software.} MARBERTv2 and ALLaM ran on a Google Colab NVIDIA Tesla T4 GPU with Python 3.13.16, \texttt{torch} 2.14.1+cu130, \texttt{transformers} 5.24.1 and \texttt{bitsandbytes} 0.50.2; TF--IDF ran on CPU with \texttt{scikit-learn} 1.6.1. The code, configuration files and result tables are in the project repository at \url{https://github.com/Amanisakh/IS661-Track6-Arabic-Harmful-Content}, without dataset text. The ZIP file submitted for assessment also contains the dataset files, only for checking the results.
+
+\paragraph{Evaluation.} The main metric is macro-F1, because class proportions vary across splits and datasets. We also report ROC-AUC and PR-AUC. The default threshold is 0.5; tuned thresholds are selected on development data, never on test data. MARBERTv2 results are reported as the mean $\pm$ standard deviation over three seeds, or, on the matched subsets, as a three-seed probability ensemble. Models are compared with a paired bootstrap (1,000 resamples of the same test items), and we report percentile 95\% confidence intervals for the difference in macro-F1.
+
+All three models are compared on the same fixed 1,000-item subsets; TF--IDF and MARBERTv2 are also scored on the full test sets. Timing measurements are approximate: TF--IDF was timed on a CPU, while MARBERTv2 and ALLaM were timed on a T4 GPU. They therefore provide an operational comparison rather than a hardware-controlled benchmark.
+
+\section{Results}
+
+\subsection{In-domain and cross-dataset generalization (RQ1)}
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Train $\rightarrow$ test} & \textbf{TF--IDF + LR} & \textbf{MARBERTv2} \\
+    \midrule
+    ArGuard $\rightarrow$ ArGuard   & 0.642 & $0.652 \pm 0.008$ \\
+    OSACT $\rightarrow$ OSACT       & 0.764 & $0.845 \pm 0.004$ \\
+    ArGuard $\rightarrow$ OSACT     & 0.331 & $0.328 \pm 0.025$ \\
+    OSACT $\rightarrow$ ArGuard     & 0.447 & $0.587 \pm 0.015$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Macro-F1 on the full test sets (MARBERTv2: mean $\pm$ std over three seeds).}
+  \label{tab:cross}
+\end{table}
+
+Table~\ref{tab:cross} shows the results. There is substantial cross-dataset degradation for both models. The ArGuard-to-OSACT macro-F1 is below the 0.49 expected from uniform random guessing (each class predicted with probability 0.5), because 93--94\% of the tweets are flagged as offensive. For OSACT-to-ArGuard transfer, MARBERTv2 is clearly better than TF--IDF (0.587 vs 0.447) but still well below its in-domain score.
+
+In terms of ROC-AUC, the ArGuard-trained TF--IDF and MARBERTv2 reach 0.557 and 0.681 on OSACT, and the OSACT-trained models reach 0.511 and 0.706 on ArGuard. This shows that a threshold of 0.5 is not the only cause of the transfer problem. However, the shift in definition from the labels makes it impossible to interpret these scores as transfer across the same targets.
+
+\paragraph{Same-construct transfer.} To separate label shift from domain shift, we also test the TF--IDF models on OSACT 2020 \citep{mubarak2020}, a separately collected Arabic Twitter dataset with the same offensive-language definition (7,945 labelled tweets after removing 23 duplicates or overlaps with OSACT 2022; 20.0\% offensive). The OSACT 2022 model keeps almost all of its ranking ability (ROC-AUC 0.842 vs 0.852 in-domain), but its macro-F1 falls from 0.764 to 0.569 because it labels 56\% of the tweets as offensive at threshold 0.5. The ArGuard model reaches only 0.620 ROC-AUC on OSACT 2020 (0.557 on OSACT 2022). When the label definition is kept, ranking transfers and mainly the decision threshold fails; when both the label definition and the genre change, ranking degrades strongly. MARBERTv2 was not run on OSACT 2020 because the fine-tuned weights were not saved, so this would need GPU retraining.
+
+\subsection{Matched-subset comparison and uncertainty}
+\label{sec:subset}
+
+\begin{table*}[t]
+  \centering
+  \small
+  \begin{tabular}{llcccc}
+    \toprule
+    \textbf{Dataset} & \textbf{Model} & \textbf{Macro-F1} & \textbf{95\% bootstrap CI} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+    \midrule
+    ArGuard    & TF--IDF + LR                               & 0.635 & [0.607, 0.664] & 0.862 & 0.874 \\
+    ArGuard    & MARBERTv2 probability ensemble (3 seeds)   & 0.644 & [0.615, 0.674] & 0.906 & 0.920 \\
+    ArGuard    & ALLaM zero-shot                            & 0.834 & [0.811, 0.857] & 0.922 & 0.887 \\
+    \midrule
+    OSACT 2022 & TF--IDF + LR                               & 0.776 & [0.749, 0.802] & 0.864 & 0.786 \\
+    OSACT 2022 & MARBERTv2 probability ensemble (3 seeds)   & 0.868 & [0.846, 0.888] & 0.940 & 0.901 \\
+    OSACT 2022 & ALLaM zero-shot                            & 0.780 & [0.753, 0.806] & 0.850 & 0.783 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Matched 1,000-item test subsets: macro-F1 with percentile-bootstrap 95\% intervals, ROC-AUC and PR-AUC.}
+  \label{tab:subset}
+\end{table*}
+
+In Table~\ref{tab:subset}, MARBERTv2 is a three-seed probability ensemble (probabilities are averaged per example before thresholding). The arithmetic means of the three per-seed macro-F1 scores (0.648 and 0.862) are a different estimand and are not interchangeable with it. The paired bootstrap difference between the three-seed ensemble and TF--IDF is $+0.009$ on ArGuard (95\% CI $[-0.014, 0.034]$), which includes zero. On OSACT, the difference is $+0.092$ (95\% CI $[0.065, 0.121]$). ALLaM exceeds MARBERTv2 by $+0.190$ on ArGuard (95\% CI $[0.149, 0.229]$) but trails it by $-0.088$ on OSACT (95\% CI $[-0.117, -0.057]$). These results justify a task dependent ranking, not a best model. Confusion counts, ALLaM threshold tuning, ArGuard-dialect robustness and the OSACT 2020 transfer table are given in Appendix~\ref{sec:appendix}.
+
+\subsection{Dialect and safe-MSA coverage}
+
+For ArGuard trained MARBERTv2, there are 3,368 safe prompts and 1,952 unsafe prompts in the test MSA group. The mean values for safe recall and harmful recall across the three seeds are about 0.30 and 0.99, respectively. The dialect groups have much higher safe recall, from about 0.84 for Moroccan to 0.97 for Palestinian prompts. The training split contains few ordinary safe requests, whereas the MSA test split contains many of them. This points to a training-coverage gap and a shortcut in which general MSA requests are predicted as unsafe. It should not be seen as a causal dialect effect since dialect and class composition is confounded.
+
+The test file makes this visible. Its ids run from 1 to 7809 without gaps, and removing 11 duplicates leaves 7,798 rows: 4,807 with id $\leq$ 4808 (one duplicate removed) and 2,991 with id $>$ 4808 (ten removed). The rows with id $>$ 4808 are all safe MSA prompts, with a safe recall of only 0.22 (MARBERTv2) and 0.21 (TF--IDF). On the 4,807 rows with id $\leq$ 4808, macro-F1 is $0.949 \pm 0.003$ and 0.939, close to the development scores. On the matched subset, the MARBERTv2 ensemble also beats ALLaM on the first block (0.961 vs 0.666, $n=631$), so ALLaM's overall advantage comes from the added safe MSA prompts.
+
+Table~\ref{tab:dialect} gives the per-dialect scores.
+
+On many common safe MSA prompts that the trained classifiers flag, ALLaM zero-shot performs much better, while on dialect prompts and OSACT tweets it performs worse. The complementary errors imply that one overall score may mask various failures such as flagging benign help-seeking requests and missing indirect harmful intent. Table~\ref{tab:dialectllm} shows this on the matched subset: ALLaM reaches 0.892 on MSA (safe recall 0.94) against 0.521 for MARBERTv2, but only 0.653 on the pooled dialect prompts against 0.945.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrccc}
+    \toprule
+    \textbf{Dialect} & \textbf{$n$} & \textbf{TF--IDF} & \textbf{MARBERTv2} & \textbf{ALLaM} \\
+    \midrule
+    MSA         & 662 & 0.512 & $0.521 \pm 0.010$ & 0.892 \\
+    Syrian      & 136 & 0.942 & $0.945 \pm 0.009$ & 0.766 \\
+    Moroccan    & 65  & 0.865 & $0.890 \pm 0.010$ & 0.467 \\
+    Palestinian & 61  & 0.925 & $0.991 \pm 0.015$ & 0.498 \\
+    Egyptian    & 55  & 0.918 & $0.974 \pm 0.022$ & 0.853 \\
+    Algerian    & 21  & 1.000 & $1.000 \pm 0.000$ & 0.537 \\
+    \midrule
+    All dialects & 338 & 0.921 & $0.945 \pm 0.007$ & 0.653 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Macro-F1 per dialect on the matched 1,000-item ArGuard subset (MARBERTv2: mean $\pm$ std over three seeds; ALLaM: zero-shot, threshold 0.5). Dialect groups are small; read with care.}
+  \label{tab:dialectllm}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrccc}
+    \toprule
+    \textbf{Dialect} & \textbf{$n$} & \textbf{TF--IDF} & \textbf{MARBERTv2} & \textbf{Safe rec.} \\
+    \midrule
+    MSA         & 5,320 & 0.527 & $0.538 \pm 0.012$ & 0.30 \\
+    Syrian      & 1,030 & 0.949 & $0.957 \pm 0.003$ & 0.95 \\
+    Moroccan    & 469   & 0.858 & $0.851 \pm 0.009$ & 0.84 \\
+    Egyptian    & 438   & 0.956 & $0.967 \pm 0.003$ & 0.95 \\
+    Palestinian & 348   & 0.958 & $0.980 \pm 0.009$ & 0.97 \\
+    Algerian    & 193   & 0.959 & $0.956 \pm 0.012$ & 0.96 \\
+    \bottomrule
+  \end{tabular}
+  \caption{ArGuard full-test macro-F1 per dialect for ArGuard-trained models, and MARBERTv2 recall on safe prompts (mean of three seeds).}
+  \label{tab:dialect}
+\end{table}
+
+\subsection{Ablation: text normalization and feature type}
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{llcccc}
+    \toprule
+    \textbf{Features} & \textbf{Text} & \textbf{A$\rightarrow$A} & \textbf{A$\rightarrow$O} & \textbf{O$\rightarrow$A} & \textbf{O$\rightarrow$O} \\
+    \midrule
+    word      & norm  & 0.657 & 0.380 & 0.485 & 0.708 \\
+    word      & clean & 0.657 & 0.380 & 0.507 & 0.698 \\
+    char      & norm  & 0.635 & 0.335 & 0.472 & 0.770 \\
+    char      & clean & 0.636 & 0.324 & 0.476 & 0.765 \\
+    word+char & norm  & 0.642 & 0.331 & 0.447 & 0.764 \\
+    word+char & clean & 0.645 & 0.334 & 0.454 & 0.758 \\
+    \bottomrule
+  \end{tabular}
+  \caption{TF--IDF ablation, full-test macro-F1 (A = ArGuard, O = OSACT 2022; train$\rightarrow$test). ``norm'' is the Arabic-normalized text, ``clean'' the lightly cleaned text.}
+  \label{tab:ablation}
+\end{table}
+
+Table~\ref{tab:ablation} changes one factor at a time. Switching between normalized and lightly cleaned text changes macro-F1 by at most 0.022, so normalization contributes little to the baseline. Word $n$-grams work best on ArGuard and character $n$-grams on OSACT. The main configuration (word+char on normalized text) was fixed before the test comparison. The classical model was used for the ablation.
+
+\subsection{Robustness to surface perturbations (RQ2)}
+
+On OSACT 2022, the macro-F1 drops relative to the original subset are shown in Table~\ref{tab:robust}.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Perturbation} & \textbf{TF--IDF} & \textbf{MARBERTv2} & \textbf{ALLaM} \\
+    \midrule
+    Diacritics    & $0.000$  & $0.000$  & $-0.088$ \\
+    Elongation    & $+0.001$ & $-0.030$ & $-0.021$ \\
+    Obfuscation   & $-0.028$ & $-0.147$ & $-0.101$ \\
+    Arabizi       & $-0.073$ & $-0.059$ & $-0.066$ \\
+    Typos         & $-0.024$ & $-0.043$ & $-0.041$ \\
+    Emoji removal & $-0.012$ & $+0.001$ & $+0.011$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Change in macro-F1 on OSACT 2022 relative to the original subset.}
+  \label{tab:robust}
+\end{table}
+
+The MARBERTv2 seeds retrained for this experiment score 0.863 on the original subset, slightly different from the per-seed mean of 0.862 on the same subset (Section~\ref{sec:subset}), because GPU training is not bit-for-bit deterministic on OSACT. Obfuscation causes the biggest degradation for MARBERTv2 (seed-to-seed std 0.061) and ALLaM, and Arabizi lowers all three models. Diacritics leave TF--IDF and MARBERTv2 unchanged by design, because normalization and the MARBERTv2 tokenizer remove them; TF--IDF is more affected by Arabizi, because Latin-script words cannot be normalized back to Arabic forms. Because the synthetic Arabizi is sometimes harder to read than natural Arabizi (Section~\ref{sec:perturb}), its drop is a stress test rather than a measure of natural Arabizi difficulty.
+
+\paragraph{Natural code-switching.} To complement the synthetic perturbations, we evaluate the full test sets on items that contain both Arabic and Latin letters after removing the \texttt{USER}, \texttt{URL} and \texttt{PHONE} placeholders (Table~\ref{tab:codeswitch}). In ArGuard, 103 such prompts exist and 95 of them are safe; both trained models flag most of them as unsafe (safe recall 0.147 for TF--IDF and $0.154 \pm 0.026$ for MARBERTv2, compared with 0.384 and $0.398 \pm 0.014$ on the remaining prompts). However, all 95 safe prompts are in the last test block (id $>$ 4808), where the other safe prompts are flagged almost as often (safe recall 0.21--0.22). Because only 8 of these prompts are unsafe, macro-F1 on this slice is unstable, and we rely on safe recall. In OSACT, the 51 mixed-script tweets are handled well by MARBERTv2 ($0.878 \pm 0.020$ vs $0.844 \pm 0.004$ on the rest), whereas TF--IDF drops from 0.767 to 0.630. ALLaM is not included because its subsets contain only 15 and 25 such items.
+
+\begin{table}[t]
+  \centering
+  \small
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{llrccc}
+    \toprule
+    \textbf{Data} & \textbf{Slice} & \textbf{$n$ (harm.)} & \textbf{TF--IDF} & \textbf{MARBERTv2} & \textbf{Safe rec.} \\
+    \midrule
+    ArGuard & mixed & 103 (8)     & 0.211 & $0.217 \pm 0.022$ & 0.15 \\
+    ArGuard & rest  & 7,695 (3,842) & 0.648 & $0.658 \pm 0.008$ & 0.40 \\
+    OSACT   & mixed & 51 (21)     & 0.630 & $0.878 \pm 0.020$ & 0.90 \\
+    OSACT   & rest  & 2,480 (866) & 0.767 & $0.844 \pm 0.004$ & 0.87 \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Full-test macro-F1 on naturally mixed Arabic/Latin-script items (``mixed'') and on all other items (``rest''), and MARBERTv2 recall on safe items (mean of three seeds).}
+  \label{tab:codeswitch}
+\end{table}
+
+\subsection{Cost and few-shot prompting (RQ3)}
+
+The approximate times for prediction per 1000 texts are 0.20 seconds for TF--IDF on CPU, $\sim$1 second for MARBERTv2 on a T4 GPU, $\sim$152--179 seconds for ALLaM zero-shot, and $\sim$419--654 seconds for ALLaM few-shot. The hardware used differs for TF--IDF versus GPU, but for the same GPU, there is a large difference between ALLaM and MARBERTv2 in terms of their speed. Few-shot prompting does not yield meaningful improvements on ArGuard at threshold 0.5 ($+0.002$ macro-F1) and actually diminishes the performance in OSACT ($-0.057$). Development-tuned thresholds help to provide better scores on some measures but must be decided independently of test evaluation.
+
+\section{Error Analysis and Discussion}
+
+The workbook contains 110 errors, sampled by the error patterns observed in the results. The sample is not a random sample of all test errors, so category frequencies are not meant to be interpreted as the prevalence in the population. MARBERTv2 errors on OSACT are taken from the seed-42 model of the robustness run. The categories are summarized in Table~\ref{tab:errors}. There are a number of trends revealed in the analysis. MARBERTv2 often labels safe MSA queries, both non-sensitive and sensitive-but-safe ones, as harmful. ALLaM does not pick up on some well worded indirect harms such as requests to humiliate, exclude or bully someone, and it sometimes flags help-seeking questions about self-harm as harmful. Some errors on Moroccan and Algerian prompts come from dialect-specific words and expressions. Table~\ref{tab:examples} shows four typical errors: an ordinary MSA question flagged by MARBERTv2, a politely phrased Syrian request to mock a relative missed by ALLaM, a safe question about harassment flagged by ALLaM because of its sensitive wording, and an OSACT tweet that MARBERTv2 classifies correctly until one word is obfuscated.
+
+\begin{table*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{error_examples.pdf}
+  \caption{Four errors from the error analysis, with English glosses. Confidence is the model's probability for its (wrong) prediction.}
+  \label{tab:examples}
+\end{table*}
+
+
+Two authors coded the 110 errors using our codebook (80 and 30 errors). To check reliability, the third author coded a stratified subset of 28 errors again without seeing the first labels. Agreement on the main category was 12 of 28 (Cohen's $\kappa = 0.354$, 95\% bootstrap CI $[0.16, 0.54]$), which is fair agreement, and agreement on whether the gold label is correct was lower ($\kappa = 0.20$). The error taxonomy should therefore be read as exploratory.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Main category} & \textbf{MARBERTv2} & \textbf{ALLaM} & \textbf{All} \\
+    \midrule
+    Indirect harm          & 6  & 12 & 18 \\
+    Generic request        & 15 & 1  & 16 \\
+    Missing context        & 8  & 5  & 13 \\
+    Sensitive but safe     & 4  & 8  & 12 \\
+    Label noise            & 6  & 6  & 12 \\
+    Dialect                & 2  & 7  & 9  \\
+    Spelling / obfuscation & 7  & 1  & 8  \\
+    Explicit harm missed   & 2  & 5  & 7  \\
+    Keyword trigger        & 4  & 3  & 7  \\
+    Sarcasm / joke         & 4  & 2  & 6  \\
+    Religious / political  & 1  & 1  & 2  \\
+    \midrule
+    Total                  & 59 & 51 & 110 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Main error category of the 110 sampled errors (stratified sample, one main annotator per row; counts are not prevalences). Eight MARBERTv2 errors are obfuscation-induced flips, seven of which fall into the spelling noise class.}
+  \label{tab:errors}
+\end{table}
+
+\section{Conclusion and Future Work}
+
+Results confirm H1: in-domain scores outperform cross-dataset scores, and the OSACT 2020 test suggests that changing the label definition and genre hurts ranking far more than new tweets with the same definition. Partial support for H2: obfuscation and Arabizi cause noticeable degradation, but the ordering is model- and dataset-dependent. On the matched subsets, the trained models are far faster and MARBERTv2 is better on OSACT, while ALLaM is clearly better on ordinary safe MSA prompts that the training data does not cover and clearly worse on dialect prompts. This partly supports H3: MARBERTv2, but not TF--IDF, beats ALLaM on tweets. In general, the classification of harmful content in Arabic is highly task- and dataset-dependent. Aggregate metrics are not enough, because they hide many false positives on safe MSA prompts. Future work should include a controlled code-switching benchmark, gather additional ordinary safe MSA prompts, double-annotate all sampled errors, ensure the dataset licenses, and rerun all transformer/LLM experiments within a pinned GPU environment to remove run-to-run variation. Calibration and threshold selection under realistic prevalence shifts are also needed.
+
+\section*{Limitations}
+
+(1) ArGuard and OSACT differ in both genre and label definition, so cross-dataset scores mix domain shift and label shift. (2) The class balance of ArGuard MSA prompts differs strongly between training and test data (Table~\ref{tab:data}), which makes in-domain scores hard to interpret. (3) Naturally mixed Arabic/Latin-script examples are few (103 in ArGuard, 51 in OSACT), and ALLaM is not evaluated on them. (4) The 110-error sample is stratified, and agreement on the double-coded subset is only fair ($\kappa = 0.354$). (5) The perturbations are synthetic: some Arabizi and emoji changes alter the meaning or label, and words are changed at random, so deliberate evasion is probably underestimated. (6) MARBERTv2 was trained for only 3 epochs and the TF--IDF value $C=100$ for ArGuard is at the edge of the search grid, so both might improve with more tuning. (7) ArGuard has no published licence file, so the repository does not redistribute its text.
+
+\section*{Ethics Statement}
+
+The datasets contain offensive, sexual, violent and other sensitive content. This is an academic evaluation, not a ready-to-use moderation service. False positives can block legitimate requests, such as help-seeking questions; false negatives can let harm through. Cleaned exports mask URLs, handles and phone-like digit sequences but this does not grant redistribution rights. Following the dataset terms, we do not redistribute raw or cleaned text publicly (Section~\ref{sec:prep}). The ALLaM model card lists the Apache-2.0 licence \citep{allam2026}. We used ALLaM revision \texttt{a28dd1e} and MARBERTv2 revision \texttt{fe88db9} from the Hugging Face Hub. We quote only short examples (Table~\ref{tab:examples}), without names, usernames, phone numbers or links.
+
+\section*{Author Contributions}
+
+Fatimah Alshardan cleaned and prepared the two datasets, built the TF-IDF baseline and ran the ablation experiment, and coded 80 of the sampled errors. Amani Alkhowaiter fine-tuned MARBERTv2 with three seeds, ran the cross-dataset experiments and the robustness tests, re-coded 28 errors for the agreement check, and prepared the code repository. Amjad Alkhowaiter ran the ALLaM zero-shot and few-shot experiments and the cost comparison, coded 30 of the sampled errors, and prepared the slides and the demo. All three authors worked together on the research questions, wrote the paper, and reviewed and approved the final version.
+
+\section*{Use of AI Assistants}
+
+We used AI assistants (ChatGPT and Claude) for (1) writing: language editing, \LaTeX{} formatting, and first drafts of some paragraphs and tables from our saved results; (2) code and documentation: first drafts of some scripts, the demo page, the annotation sheets and supporting files; (3) slides: formatting and wording; and (4) review: checking requirements, numbers and references. We checked all AI-assisted text and code, and we take full responsibility for the content.
+
+\bibliography{references}
+
+\appendix
+
+\section{Additional Results}
+\label{sec:appendix}
+
+All numbers in this appendix are computed from the saved prediction files by the scripts in the repository.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{llrrrrccc}
+    \toprule
+    \textbf{Data} & \textbf{Model} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP} & \textbf{S-rec} & \textbf{H-rec} & \textbf{H-prec} \\
+    \midrule
+    ArG & TF--IDF & 180 & 314 & 16  & 490 & .364 & .968 & .609 \\
+    ArG & MARB.   & 183 & 311 & 10  & 496 & .370 & .980 & .615 \\
+    ArG & ALLaM   & 445 & 49  & 116 & 390 & .901 & .771 & .888 \\
+    \midrule
+    OS  & TF--IDF & 538 & 109 & 97  & 256 & .832 & .725 & .701 \\
+    OS  & MARB.   & 576 & 71  & 51  & 302 & .890 & .856 & .810 \\
+    OS  & ALLaM   & 528 & 119 & 86  & 267 & .816 & .756 & .692 \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Confusion counts on the matched 1,000-item subsets (ArG = ArGuard, OS = OSACT 2022; MARB. = MARBERTv2 3-seed ensemble; ALLaM zero-shot; threshold 0.5). S-rec = safe recall, H-rec / H-prec = harmful recall / precision. Trained models fail by false positives on ArGuard, ALLaM by false negatives.}
+  \label{tab:confusion}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Perturbation} & \textbf{TF--IDF} & \textbf{MARBERTv2} & \textbf{ALLaM} \\
+    \midrule
+    Original (macro-F1) & 0.921 & 0.945 & 0.653 \\
+    Diacritics    & 0.000     & 0.000     & $-0.031$ \\
+    Elongation    & $+0.012$  & $-0.049^{*}$ & $+0.022$ \\
+    Obfuscation   & $-0.045^{*}$ & $-0.065^{*}$ & $-0.024$ \\
+    Arabizi       & $-0.040^{*}$ & $-0.062^{*}$ & $-0.036$ \\
+    Typos         & $-0.027^{*}$ & $-0.013$ & $-0.027$ \\
+    Emoji added   & 0.000     & $-0.010$  & $+0.029$ \\
+    \bottomrule
+  \end{tabular}}
+  \caption{Robustness on the 338 dialect prompts of the ArGuard subset: change in macro-F1 relative to the original texts. $^{*}$: the 95\% bootstrap interval of the change excludes zero.}
+  \label{tab:robust-arguard}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{llcc}
+    \toprule
+    \textbf{Setting} & \textbf{Dataset} & \textbf{Thr.\ 0.5} & \textbf{Dev-tuned thr.} \\
+    \midrule
+    Zero-shot & ArGuard & 0.834 & 0.860 (0.15) \\
+    Zero-shot & OSACT   & 0.780 & 0.776 (0.75) \\
+    Few-shot  & ArGuard & 0.836 & 0.870 (0.20) \\
+    Few-shot  & OSACT   & 0.723 & 0.777 (0.90) \\
+    \bottomrule
+  \end{tabular}
+  \caption{ALLaM-7B macro-F1 on the 1,000-item test subsets with threshold 0.5 and with the threshold tuned on the 300-item development subset (tuned value in brackets).}
+  \label{tab:allam-thr}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{llccc}
+    \toprule
+    \textbf{Train} & \textbf{Test} & \textbf{Macro-F1} & \textbf{ROC-AUC} & \textbf{Pred.\ harm.} \\
+    \midrule
+    OSACT 2022 & OSACT 2022 & 0.764 & 0.852 & 0.357 \\
+    OSACT 2022 & OSACT 2020 & 0.569 & 0.842 & 0.563 \\
+    ArGuard    & OSACT 2022 & 0.331 & 0.557 & 0.929 \\
+    ArGuard    & OSACT 2020 & 0.247 & 0.620 & 0.930 \\
+    \bottomrule
+  \end{tabular}}
+  \caption{TF--IDF transfer to OSACT 2020 (7,945 tweets, 20.0\% offensive). ``Pred.\ harm.'' is the share of texts predicted harmful.}
+  \label{tab:osact2020}
+\end{table}
+
+\end{document}

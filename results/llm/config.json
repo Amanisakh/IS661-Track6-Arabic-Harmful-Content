@@ -1,0 +1,13 @@
+{
+  "model": "humain-ai/ALLaM-7B-Instruct-preview",
+  "tag": "ALLaM-7B",
+  "mode": [
+    "zero",
+    "few"
+  ],
+  "quant": "4bit",
+  "bs": 8,
+  "limit": null,
+  "summarise": false,
+  "robustness": false
+}

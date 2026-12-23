@@ -1,0 +1,17 @@
+# IS 0661 Track 6 - Python dependencies
+# Exact versions used to reproduce the paper's tables.
+
+# --- CPU steps: cleaning, TF-IDF baseline, perturbations, tables, error workbook ---
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.6.1
+scipy==1.18.1
+openpyxl==3.1.5
+
+# --- MARBERTv2 fine-tuning (GPU; Google Colab T4) ---
+torch==2.14.1
+transformers==5.24.1
+
+# --- ALLaM-7B 4-bit inference (GPU) ---
+accelerate>=0.30
+bitsandbytes==0.50.2

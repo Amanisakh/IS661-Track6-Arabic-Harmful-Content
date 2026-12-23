@@ -1,0 +1,18 @@
+{
+  "model": "UBC-NLP/MARBERTv2",
+  "tag": "MARBERTv2",
+  "train": "OSACT2022",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 3,
+  "lr": 2e-05,
+  "bs": 32,
+  "max_len": 128,
+  "text": "text_clean",
+  "limit": null,
+  "summarise": false,
+  "robustness": false
+}

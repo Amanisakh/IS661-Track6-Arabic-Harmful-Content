@@ -1,0 +1,5 @@
+model,sec_per_1k
+TF-IDF+LR (CPU),0.202
+MARBERTv2 (T4),0.985
+ALLaM-7B zero-shot 4-bit (T4),152-179
+ALLaM-7B few-shot 4-bit (T4),419-654

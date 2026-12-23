@@ -1,0 +1,9 @@
+dataset,A,B,A_minus_B,ci95,significant
+ArGuard,MARBERTv2 prob. ensemble (3 seeds),TF-IDF + LR,0.009,"[-0.014, 0.034]",False
+ArGuard,ALLaM-7B zero-shot (thr 0.5),MARBERTv2 prob. ensemble (3 seeds),0.19,"[0.149, 0.229]",True
+ArGuard,ALLaM-7B zero-shot (thr 0.5),TF-IDF + LR,0.2,"[0.158, 0.238]",True
+ArGuard,ALLaM-7B few-shot (thr 0.5),ALLaM-7B zero-shot (thr 0.5),0.002,"[-0.018, 0.022]",False
+OSACT2022,MARBERTv2 prob. ensemble (3 seeds),TF-IDF + LR,0.092,"[0.065, 0.121]",True
+OSACT2022,ALLaM-7B zero-shot (thr 0.5),MARBERTv2 prob. ensemble (3 seeds),-0.088,"[-0.117, -0.057]",True
+OSACT2022,ALLaM-7B zero-shot (thr 0.5),TF-IDF + LR,0.004,"[-0.030, 0.039]",False
+OSACT2022,ALLaM-7B few-shot (thr 0.5),ALLaM-7B zero-shot (thr 0.5),-0.057,"[-0.084, -0.031]",True

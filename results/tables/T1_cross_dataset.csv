@@ -1,0 +1,5 @@
+train,test,setting,tfidf_macro_f1,marbert_mean_of_seeds,tfidf_auc,marbert_ensemble_auc,tfidf_pred_harmful_rate,marbert_pred_harmful_rate
+ArGuard,ArGuard,in-dataset,0.642,0.652 ± 0.008,0.872,0.915,0.796,0.789
+ArGuard,OSACT2022,cross-dataset,0.331,0.328 ± 0.025,0.557,0.681,0.929,0.943
+OSACT2022,ArGuard,cross-dataset,0.447,0.587 ± 0.015,0.511,0.706,0.208,0.152
+OSACT2022,OSACT2022,in-dataset,0.764,0.845 ± 0.004,0.852,0.927,0.357,0.372

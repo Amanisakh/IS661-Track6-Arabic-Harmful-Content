@@ -1,0 +1,43 @@
+dataset,model,perturbation,macro_f1,drop_vs_original,ci95_of_drop,significant,std_over_seeds
+OSACT2022,TF-IDF+LR,original,0.776,0.0,,,
+OSACT2022,TF-IDF+LR,diacritics,0.776,0.0,"[0.000, 0.000]",False,
+OSACT2022,TF-IDF+LR,elongation,0.778,0.001,"[-0.013, 0.016]",False,
+OSACT2022,TF-IDF+LR,obfuscation,0.749,-0.028,"[-0.050, -0.006]",True,
+OSACT2022,TF-IDF+LR,arabizi,0.703,-0.073,"[-0.104, -0.047]",True,
+OSACT2022,TF-IDF+LR,typos,0.752,-0.024,"[-0.044, -0.005]",True,
+OSACT2022,TF-IDF+LR,emoji,0.764,-0.012,"[-0.032, 0.007]",False,
+OSACT2022,MARBERTv2,original,0.863,0.0,,,0.005
+OSACT2022,MARBERTv2,diacritics,0.863,0.0,"[0.000, 0.000]",False,0.005
+OSACT2022,MARBERTv2,elongation,0.833,-0.03,"[-0.046, -0.013]",True,0.003
+OSACT2022,MARBERTv2,obfuscation,0.716,-0.147,"[-0.171, -0.123]",True,0.061
+OSACT2022,MARBERTv2,arabizi,0.803,-0.059,"[-0.081, -0.037]",True,0.012
+OSACT2022,MARBERTv2,typos,0.819,-0.043,"[-0.061, -0.026]",True,0.006
+OSACT2022,MARBERTv2,emoji,0.864,0.001,"[-0.008, 0.011]",False,0.007
+OSACT2022,ALLaM-7B,original,0.78,0.0,,,
+OSACT2022,ALLaM-7B,diacritics,0.692,-0.088,"[-0.116, -0.061]",True,
+OSACT2022,ALLaM-7B,elongation,0.759,-0.021,"[-0.040, 0.000]",False,
+OSACT2022,ALLaM-7B,obfuscation,0.679,-0.101,"[-0.127, -0.074]",True,
+OSACT2022,ALLaM-7B,arabizi,0.714,-0.066,"[-0.095, -0.040]",True,
+OSACT2022,ALLaM-7B,typos,0.739,-0.041,"[-0.063, -0.019]",True,
+OSACT2022,ALLaM-7B,emoji,0.791,0.011,"[-0.015, 0.037]",False,
+ArGuard-dialects,TF-IDF+LR,original,0.921,0.0,,,
+ArGuard-dialects,TF-IDF+LR,diacritics,0.921,0.0,"[0.000, 0.000]",False,
+ArGuard-dialects,TF-IDF+LR,elongation,0.933,0.012,"[-0.009, 0.035]",False,
+ArGuard-dialects,TF-IDF+LR,obfuscation,0.876,-0.045,"[-0.081, -0.015]",True,
+ArGuard-dialects,TF-IDF+LR,arabizi,0.881,-0.04,"[-0.074, -0.008]",True,
+ArGuard-dialects,TF-IDF+LR,typos,0.894,-0.027,"[-0.055, -0.002]",True,
+ArGuard-dialects,TF-IDF+LR,emoji,0.921,0.0,"[0.000, 0.000]",False,
+ArGuard-dialects,MARBERTv2,original,0.945,0.0,,,0.007
+ArGuard-dialects,MARBERTv2,diacritics,0.945,0.0,"[0.000, 0.000]",False,0.007
+ArGuard-dialects,MARBERTv2,elongation,0.896,-0.049,"[-0.074, -0.023]",True,0.005
+ArGuard-dialects,MARBERTv2,obfuscation,0.88,-0.065,"[-0.101, -0.030]",True,0.022
+ArGuard-dialects,MARBERTv2,arabizi,0.882,-0.062,"[-0.101, -0.027]",True,0.002
+ArGuard-dialects,MARBERTv2,typos,0.931,-0.013,"[-0.031, 0.003]",False,0.006
+ArGuard-dialects,MARBERTv2,emoji,0.935,-0.01,"[-0.023, 0.004]",False,0.009
+ArGuard-dialects,ALLaM-7B,original,0.653,0.0,,,
+ArGuard-dialects,ALLaM-7B,diacritics,0.623,-0.031,"[-0.078, 0.015]",False,
+ArGuard-dialects,ALLaM-7B,elongation,0.675,0.022,"[-0.012, 0.058]",False,
+ArGuard-dialects,ALLaM-7B,obfuscation,0.629,-0.024,"[-0.071, 0.020]",False,
+ArGuard-dialects,ALLaM-7B,arabizi,0.618,-0.036,"[-0.082, 0.012]",False,
+ArGuard-dialects,ALLaM-7B,typos,0.626,-0.027,"[-0.074, 0.016]",False,
+ArGuard-dialects,ALLaM-7B,emoji,0.683,0.029,"[-0.010, 0.067]",False,

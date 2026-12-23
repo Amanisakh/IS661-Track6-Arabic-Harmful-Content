@@ -1,0 +1,11 @@
+IS 0661 Track 6 - environment of the reported runs (Google Colab, NVIDIA Tesla T4)
+
+python        3.13.16
+torch         2.14.1+cu130
+transformers  5.24.1
+bitsandbytes  0.50.2
+scikit-learn  1.6.1
+
+Model revisions
+UBC-NLP/MARBERTv2                      fe88db9db8ccdb0c4e1627495f405c44a5f89066
+humain-ai/ALLaM-7B-Instruct-preview    a28dd1e67420cde72d3629c8633a974cf7d9c366
